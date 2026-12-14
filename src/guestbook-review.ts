@@ -26,8 +26,8 @@ async function notify(key: string, token: string) {
       "Idempotency-Key": digest(token),
     },
     body: JSON.stringify({
-      from: "Guestbook <onboarding@resend.dev>",
-      to: "ryan@withmethod.ai",
+      from: "Guestbook <noreply@mail.withmethod.ai>",
+      to: "rprendergast1121@gmail.com",
       subject: "Review a new guestbook entry on ryan-prendergast.com",
       text: `A guestbook entry needs your approval.\n\nReview it here\n${url}\n\nAnyone with this link can publish or reject the entry. Keep it private.`,
       html: `<p>A guestbook entry needs your approval.</p>
@@ -72,7 +72,27 @@ review.post("/api/guestbook", async (c) => {
     console.error("Guestbook review email failed");
     return c.json({ error: "Could not send your entry for review. Please try again later." }, 503);
   }
-  return c.json({ success: true, status: "pending" }, 202);
+  // The one-way digest is a read-only receipt. Review requires the original
+  // random token, which is only sent to the owner's inbox.
+  c.header("Cache-Control", "private, no-store");
+  return c.json({ success: true, status: "pending", receipt: hash }, 202);
+});
+
+// Keep receipts out of URLs and public guestbook responses.
+review.post("/api/guestbook/pending", async (c) => {
+  c.header("Cache-Control", "private, no-store");
+  const body = await c.req.json().catch(() => null);
+  const receipts: unknown = body?.receipts;
+  if (!Array.isArray(receipts) || !receipts.length || receipts.length > 20 ||
+      !receipts.every(id => typeof id === "string" && /^[a-f0-9]{64}$/.test(id))) {
+    return c.json({ error: "Invalid guestbook receipts." }, 400);
+  }
+  const placeholders = receipts.map(() => "?").join(", ");
+  const { results } = await c.env.GUESTBOOK_DB.prepare(`
+    SELECT token_hash AS receipt, name, message FROM guestbook_pending
+    WHERE token_hash IN (${placeholders}) ORDER BY created_at DESC, rowid DESC
+  `).bind(...receipts).all();
+  return c.json(results);
 });
 
 review.use("/guestbook/review", async (c, next) => {

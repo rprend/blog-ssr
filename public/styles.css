@@ -20117,3 +20117,46 @@ body.site-shell:not(.raw-page) {
 
 .photo-intro { margin: 4px 0 28px; max-width: 34em; }
 .photo-premise { margin: 0 0 4px; color: #444; }
+
+/* The sender's private copy sits above the published guestbook. */
+.guestbook-pending:empty { display: none; }
+.guestbook-pending {
+  grid-column: 1 / -1;
+  min-width: 0;
+  text-align: left;
+}
+.guestbook-pending .guestbook-preview {
+  background: #f5f5f5;
+  color: #606268;
+  border-left: 3px solid #a2a5aa;
+  padding: 12px 16px;
+  margin: 0 0 18px;
+  font: 14px/1.45 var(--body-font, system-ui);
+  overflow-wrap: anywhere;
+}
+.guestbook-preview > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.guestbook-preview strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #44464b;
+}
+.guestbook-preview strong::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235a5d63' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='7'/%3E%3Cpath d='M8 4v4l3 2'/%3E%3C/svg%3E");
+}
+.guestbook-preview small { font-size: 12px; }
+.guestbook-pending .guestbook-preview p {
+  margin: 8px 0 4px;
+  white-space: pre-wrap;
+  color: inherit;
+  font: inherit;
+}
