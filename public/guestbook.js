@@ -4,13 +4,10 @@
 
   const key = "guestbook.pending.v1";
   const details = form.closest("details");
+  const template = document.getElementById("guestbook-row");
+  // An empty guestbook has no published row to use as a template.
   const sign = document.querySelector(".guestbook-sign");
-  const anchor = details || sign?.closest(".guestbook-header, header, p") || sign;
-  const list = document.createElement("div");
-  list.setAttribute("role", "status");
-  list.setAttribute("aria-live", "polite");
-  list.className = "guestbook-pending";
-  anchor.after(list);
+  const anchor = template || details || sign?.closest(".guestbook-header, header, p") || sign;
 
   // Store only read-only receipts for this tab. Storage can be disabled.
   let receipts = [];
@@ -27,12 +24,33 @@
     } catch {}
   }
 
-  function preview({ name, message }) {
-    const item = document.createElement("article");
-    item.className = "guestbook-preview";
-    item.innerHTML = '<div><strong>Pending review</strong> <small>Only visible to you</small></div><p dir="auto"></p><b dir="auto"></b>';
-    item.querySelector("p").textContent = message;
-    item.querySelector("b").textContent = name;
+  function preview({ name, message, submitted }) {
+    const date = submitted ? new Date(submitted) : new Date();
+    const format = (month, day) => date.toLocaleDateString("en-US", {
+      year: "numeric", month, day, timeZone: "UTC"
+    });
+    const fields = {
+      name, message, initials: name.slice(0, 2).toUpperCase(),
+      date: format("long", "numeric"), short: format("short", "2-digit"),
+      numeric: format("2-digit", "2-digit"), year: String(date.getUTCFullYear())
+    };
+    const item = template?.content.firstElementChild.cloneNode(true) || document.createElement("article");
+    if (!template) {
+      item.className = "guestbook-entry";
+      item.innerHTML = '<time><slot name="date"></slot></time><p><slot name="message"></slot></p><strong><slot name="name"></slot></strong>';
+    }
+    item.classList.add("guestbook-preview");
+    const label = document.createElement("span");
+    label.className = "guestbook-status";
+    label.textContent = "Pending review";
+    for (const field of item.querySelectorAll("slot")) {
+      const text = document.createTextNode(fields[field.name]);
+      if (["date", "short", "numeric", "year"].includes(field.name)) {
+        field.replaceWith(text, " ", label);
+      } else {
+        field.replaceWith(text);
+      }
+    }
     return item;
   }
 
@@ -53,7 +71,10 @@
       if (requested !== receipts) return;
       const reviewed = entries.length < receipts.length;
       remember(entries.map(entry => entry.receipt));
-      list.replaceChildren(...entries.map(preview));
+      const current = document.querySelectorAll(".guestbook-preview");
+      if (!reviewed && current.length === entries.length) return;
+      current.forEach(item => item.remove());
+      anchor.after(...entries.map(preview));
       // Refresh the published list after a decision without losing a draft.
       if (reviewed && !form.elements.name.value && !form.elements.message.value &&
           !details?.open && !document.querySelector("#guestbookModal:not(.hidden)")) {
@@ -85,7 +106,8 @@
       if (details) details.open = false;
       else hideGuestbookModal();
       const item = preview({ name: entry.name.trim(), message: entry.message.trim() });
-      list.prepend(item);
+      anchor.after(item);
+      item.setAttribute("role", "status");
       item.scrollIntoView({ block: "nearest" });
     } catch (error) {
       alert(error.message || "Please try again later.");

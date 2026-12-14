@@ -89,7 +89,9 @@ review.post("/api/guestbook/pending", async (c) => {
   }
   const placeholders = receipts.map(() => "?").join(", ");
   const { results } = await c.env.GUESTBOOK_DB.prepare(`
-    SELECT token_hash AS receipt, name, message FROM guestbook_pending
+    SELECT token_hash AS receipt, name, message,
+           strftime('%Y-%m-%dT%H:%M:%SZ', created_at) AS submitted
+    FROM guestbook_pending
     WHERE token_hash IN (${placeholders}) ORDER BY created_at DESC, rowid DESC
   `).bind(...receipts).all();
   return c.json(results);

@@ -1294,7 +1294,7 @@ function renderResearchLabArchives(model: ArchiveModel, ctx: RenderContext): str
 
 function renderResearchLabGuestbook(model: GuestbookModel, ctx: RenderContext, button: string): string {
   const rows = model.entries.length
-    ? model.entries.map((entry) => `<div class="research-lab-publication"><span>${escapeHtml(entry.date)}</span><span>${escapeHtml(entry.name)}</span><strong>${escapeHtml(entry.message)}</strong></div>`).join("")
+    ? guestbookRows(model, (entry) => `<div class="research-lab-publication"><span>${escapeHtml(entry.date)}</span><span>${escapeHtml(entry.name)}</span><strong>${escapeHtml(entry.message)}</strong></div>`)
     : `<p class="research-lab-empty">No entries yet. Be the first to sign the guestbook!</p>`;
   return renderResearchLabPage(ctx, `<section class="research-lab-section-title"><h1>Guestbook</h1><div><p>${model.entries.length} ${model.entries.length === 1 ? "entry" : "entries"}.</p>${button}</div></section><section class="research-lab-publications research-lab-guestbook"><div class="research-lab-publication-head"><span>Date</span><span>Name</span><span>Message</span></div><div class="research-lab-publication-list">${rows}</div></section>`);
 }
@@ -1432,8 +1432,8 @@ function renderScoreboardBox(lines: string[], href: string): string {
   return `<a class="scoreboard-box" href="${href}"><pre>${[top, ...body, top].map(escapeHtml).join("\n")}</pre></a>`;
 }
 
-function renderScoreboardTable(headers: string[], rows: string[][], extraClass = ""): string {
-  return `<table class="scoreboard-table ${extraClass}"><thead><tr>${headers.map((header) => `<th>${escapeHtml(header)}</th>`).join("")}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+function renderScoreboardTable(headers: string[], rows: string[][], extraClass = "", template = ""): string {
+  return `<table class="scoreboard-table ${extraClass}"><thead><tr>${headers.map((header) => `<th>${escapeHtml(header)}</th>`).join("")}</tr></thead><tbody>${template}${rows.map((row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 }
 
 function renderManualLinkEntry(link: LinkEntryModel, index: number): string {
@@ -3408,9 +3408,24 @@ function renderArchives(model: ArchiveModel, ctx: RenderContext): string {
   return `<section class="theme-archives">${model.months.map((month) => `<section class="archive-section"><h2>${escapeHtml(month.label)} <span>${month.posts.length}</span></h2>${month.posts.map((post, index) => renderPostSummary(post, index, ctx)).join("")}</section>`).join("")}</section>`;
 }
 
+type GuestbookRow = GuestbookModel["entries"][number];
+
+// Render an inert copy with the same layout as a published entry. Only this
+// template gets placeholders. Visitor text is inserted as text in the browser.
+function guestbookTemplate(render: (entry: GuestbookRow, index: number) => string): string {
+  const row = render({ name: "__NAME__", message: "__MESSAGE__", date: "__DATE__", rawDate: "" }, 0);
+  const fields = row.replace(/__(NAME|MESSAGE|DATE|INITIALS|YEAR|SHORT|NUMERIC)__/g,
+    (_, field: string) => `<slot name="${field.toLowerCase()}"></slot>`);
+  return `<template id="guestbook-row">${fields}</template>`;
+}
+
+function guestbookRows(model: GuestbookModel, render: (entry: GuestbookRow, index: number) => string): string {
+  return guestbookTemplate(render) + model.entries.map(render).join("");
+}
+
 function renderGuestbook(model: GuestbookModel, ctx: RenderContext): string {
   const entries = model.entries.length
-    ? model.entries.map((entry) => `<article class="guestbook-entry"><time>${escapeHtml(entry.date)}</time><p>${escapeHtml(entry.message)}</p><strong>${escapeHtml(entry.name)}</strong></article>`).join("")
+    ? guestbookRows(model, (entry) => `<article class="guestbook-entry"><time>${escapeHtml(entry.date)}</time><p>${escapeHtml(entry.message)}</p><strong>${escapeHtml(entry.name)}</strong></article>`)
     : `<p class="text-muted">No entries yet. Be the first to sign the guestbook!</p>`;
   const button = model.canSign ? `<button class="guestbook-sign" onclick="showGuestbookModal()">Sign Guestbook</button>` : "";
   if (ctx.family === "manual") {
@@ -3436,31 +3451,31 @@ function renderGuestbook(model: GuestbookModel, ctx: RenderContext): string {
   }
   if (ctx.family === "art-index") {
     const rows = model.entries.length
-      ? model.entries.map((entry) => `<div class="art-row art-row-entry"><span>${escapeHtml(entry.rawDate.slice(0, 4) || entry.date)}</span><strong>${escapeHtml(entry.name)}</strong><em>${escapeHtml(entry.message)}</em></div>`).join("")
+      ? guestbookRows(model, (entry) => `<div class="art-row art-row-entry"><span>${escapeHtml(entry.rawDate.slice(0, 4) || "__YEAR__")}</span><strong>${escapeHtml(entry.name)}</strong><em>${escapeHtml(entry.message)}</em></div>`)
       : `<p class="art-index-meta">No entries yet. Be the first to sign the guestbook!</p>`;
     return `<section class="art-index">${renderArtIndexHeader(ctx)}<h2>guestbook</h2><section class="guestbook-header art-index-action">${button}</section><div class="art-index-chronology">${rows}</div></section>${guestbookModalScript()}`;
   }
   if (ctx.family === "experimental-loop") {
     const loopEntries = model.entries.length
-      ? model.entries.map((entry) => `<div class="experimental-loop-unit"><span>${escapeHtml(entry.date)}</span><strong>${escapeHtml(entry.name)}</strong><em>${escapeHtml(entry.message)}</em></div>`).join("")
+      ? guestbookRows(model, (entry) => `<div class="experimental-loop-unit"><span>${escapeHtml(entry.date)}</span><strong>${escapeHtml(entry.name)}</strong><em>${escapeHtml(entry.message)}</em></div>`)
       : `<div class="experimental-loop-unit"><em>No entries yet. Be the first to sign the guestbook!</em></div>`;
     return `${renderExperimentalLoopPage(ctx, `<header class="experimental-loop-section-head"><h1>Guestbook</h1><p>${model.entries.length} entries.</p>${button ? `<p class="experimental-loop-sign">${button}</p>` : ""}</header><div class="experimental-loop-units">${loopEntries}</div>`)}${guestbookModalScript()}`;
   }
   if (ctx.family === "bookmaker-card") {
     const bookmakerEntries = model.entries.length
-      ? model.entries.map((entry) => `<article class="bookmaker-work"><h3>. ${escapeHtml(entry.name)}</h3><p>[${escapeHtml(entry.date)}]</p><div><p>${escapeHtml(entry.message)}</p></div></article>`).join("")
+      ? guestbookRows(model, (entry) => `<article class="bookmaker-work"><h3>. ${escapeHtml(entry.name)}</h3><p>[${escapeHtml(entry.date)}]</p><div><p>${escapeHtml(entry.message)}</p></div></article>`)
       : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
     return `${renderBookmakerPage(ctx, `<section class="bookmaker-selected"><h1>Guestbook:</h1>${button ? `<p class="bookmaker-sign">${button}</p>` : ""}${bookmakerEntries}</section>`)}${guestbookModalScript()}`;
   }
   if (ctx.family === "briefing") {
     const briefingEntries = model.entries.length
-      ? model.entries.map((entry) => `<article><span>${escapeHtml(entry.date)}</span><h3>${escapeHtml(entry.name)}</h3><p>${escapeHtml(entry.message)}</p></article>`).join("")
+      ? guestbookRows(model, (entry) => `<article><span>${escapeHtml(entry.date)}</span><h3>${escapeHtml(entry.name)}</h3><p>${escapeHtml(entry.message)}</p></article>`)
       : `<article><p>No entries yet. Be the first to sign the guestbook!</p></article>`;
     return `${renderBriefingPage(ctx, `<header class="briefing-section-head"><span>${model.entries.length} entries</span><h1>Guestbook</h1>${button ? `<p class="briefing-sign">${button}</p>` : ""}</header><div class="briefing-grid">${briefingEntries}</div>`)}${guestbookModalScript()}`;
   }
   if (ctx.family === "ucoz-archive") {
     const ucozEntries = model.entries.length
-      ? model.entries.map((entry) => `<div class="ucoz-file"><div class="ucoz-file-title">${escapeHtml(entry.name)}</div><div class="ucoz-file-meta">Date: ${escapeHtml(entry.date)}</div><div class="ucoz-file-desc">${escapeHtml(entry.message)}</div></div>`).join("")
+      ? guestbookRows(model, (entry) => `<div class="ucoz-file"><div class="ucoz-file-title">${escapeHtml(entry.name)}</div><div class="ucoz-file-meta">Date: ${escapeHtml(entry.date)}</div><div class="ucoz-file-desc">${escapeHtml(entry.message)}</div></div>`)
       : `<div class="ucoz-file"><div class="ucoz-file-desc">No entries yet. Be the first to sign the guestbook!</div></div>`;
     return `${renderUcozPage(
       ctx,
@@ -3475,13 +3490,13 @@ function renderGuestbook(model: GuestbookModel, ctx: RenderContext): string {
   }
   if (ctx.family === "cargo-cv") {
     const cargoEntries = model.entries.length
-      ? model.entries.map((entry) => `<strong>${escapeHtml(entry.name)}</strong> ${escapeHtml(entry.message)} <span>${escapeHtml(entry.date)}</span>`)
-      : [`<span>No entries yet. Be the first to sign the guestbook!</span>`];
-    return `${renderCargoCvPage(ctx, "Guestbook", `<h2>Guestbook:</h2>${renderCargoCvList(cargoEntries)}<section class="guestbook-header">${button}</section>`)}${guestbookModalScript()}`;
+      ? guestbookRows(model, (entry) => `<li><strong>${escapeHtml(entry.name)}</strong> ${escapeHtml(entry.message)} <span>${escapeHtml(entry.date)}</span></li>`)
+      : `<li>No entries yet. Be the first to sign the guestbook!</li>`;
+    return `${renderCargoCvPage(ctx, "Guestbook", `<h2>Guestbook:</h2><ol class="cargo-cv-lifeworks">${cargoEntries}</ol><section class="guestbook-header">${button}</section>`)}${guestbookModalScript()}`;
   }
   if (ctx.family === "artist-ledger") {
     const rows = model.entries.length
-      ? model.entries.map((entry) => `<article class="artist-ledger-row artist-ledger-entry"><time>${escapeHtml(entry.date)}</time><div><p>${escapeHtml(entry.message)}</p></div><span>${escapeHtml(entry.name)}</span></article>`).join("")
+      ? guestbookRows(model, (entry) => `<article class="artist-ledger-row artist-ledger-entry"><time>${escapeHtml(entry.date)}</time><div><p>${escapeHtml(entry.message)}</p></div><span>${escapeHtml(entry.name)}</span></article>`)
       : `<p class="text-muted">No entries yet. Be the first to sign the guestbook!</p>`;
     return `<section class="artist-ledger artist-ledger-page">${renderArtistLedgerHeader(ctx)}<section class="artist-ledger-section"><h2>Guestbook</h2><section class="guestbook-header">${button}</section><div class="artist-ledger-list">${rows}</div></section></section>${guestbookModalScript()}`;
   }
@@ -3493,55 +3508,55 @@ function renderGuestbook(model: GuestbookModel, ctx: RenderContext): string {
   }
   if (ctx.family === "uncertainty") {
     const lines = model.entries.length
-      ? model.entries.map((entry) => `<article class="uncertainty-entry"><time>${escapeHtml(entry.date)}</time><p>${escapeHtml(entry.message)}</p><strong>${escapeHtml(entry.name)}</strong></article>`).join("")
+      ? guestbookRows(model, (entry) => `<article class="uncertainty-entry"><time>${escapeHtml(entry.date)}</time><p>${escapeHtml(entry.message)}</p><strong>${escapeHtml(entry.name)}</strong></article>`)
       : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
     return `${renderUncertaintyPage(ctx, "Guestbook", `<p>${model.entries.length} entries.</p>${button}`, `<section class="uncertainty-group">${lines}</section>`)}${guestbookModalScript()}`;
   }
   if (ctx.family === "taste-directory") {
     const tasteEntries = model.entries.length
-      ? model.entries.map((entry, index) => `<article class="taste-card"><div class="taste-author"><span class="taste-avatar" aria-hidden="true">${escapeHtml(entry.name.slice(0, 2).toUpperCase())}</span><div><span>${escapeHtml(entry.name)}</span><time>${escapeHtml(entry.date)}</time></div></div><div class="taste-card-body"><p>${escapeHtml(entry.message)}</p></div></article>`).join("")
+      ? guestbookRows(model, (entry, index) => `<article class="taste-card"><div class="taste-author"><span class="taste-avatar" aria-hidden="true">${escapeHtml(entry.rawDate ? entry.name.slice(0, 2).toUpperCase() : "__INITIALS__")}</span><div><span>${escapeHtml(entry.name)}</span><time>${escapeHtml(entry.date)}</time></div></div><div class="taste-card-body"><p>${escapeHtml(entry.message)}</p></div></article>`)
       : `<article class="taste-card"><div class="taste-card-body"><p>No entries yet. Be the first to sign the guestbook!</p></div></article>`;
     return `${renderTasteDirectoryPage(ctx, `${renderTasteSectionHead("Guestbook", `${model.entries.length} entries.`, "")}<section class="guestbook-header taste-signup">${button}</section><div class="taste-feed">${tasteEntries}</div>`, "Browse")}${guestbookModalScript()}`;
   }
   if (ctx.family === "writer-ledger") {
     const ledgerEntries = model.entries.length
-      ? model.entries.map((entry) => `<div class="writer-ledger-row writer-ledger-entry"><span>${escapeHtml(entry.message)}</span><span>${escapeHtml(entry.name)}</span><span>${escapeHtml(entry.date)}</span></div>`).join("")
+      ? guestbookRows(model, (entry) => `<div class="writer-ledger-row writer-ledger-entry"><span>${escapeHtml(entry.message)}</span><span>${escapeHtml(entry.name)}</span><span>${escapeHtml(entry.date)}</span></div>`)
       : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
     return `<section class="writer-ledger">${renderWriterLedgerHeader(ctx)}<section class="writer-ledger-info"><h1>Guestbook</h1>${model.canSign ? `<p class="writer-ledger-sign">( ${button} )</p>` : ""}</section><section class="writer-ledger-work"><h2><span>Message</span> <span>From</span> <span>Date ↓</span></h2><div class="writer-ledger-table">${ledgerEntries}</div></section></section>${guestbookModalScript()}`;
   }
   if (ctx.family === "friendly-hub") {
     const hubEntries = model.entries.length
-      ? model.entries.map((entry) => `<p class="friendly-hub-entry friendly-hub-guest"><strong>${escapeHtml(entry.name)}</strong> – ${escapeHtml(entry.message)} <span>${escapeHtml(entry.date)}</span></p>`).join("")
+      ? guestbookRows(model, (entry) => `<p class="friendly-hub-entry friendly-hub-guest"><strong>${escapeHtml(entry.name)}</strong> – ${escapeHtml(entry.message)} <span>${escapeHtml(entry.date)}</span></p>`)
       : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
     return `${renderFriendlyHubPage(ctx, `<article><h1>📖 Guestbook</h1><p class="friendly-hub-action">${button}</p><div class="friendly-hub-list">${hubEntries}</div></article>`)}${guestbookModalScript()}`;
   }
   if (ctx.family === "design-repository") {
     const repositoryEntries = model.entries.length
-      ? model.entries.map((entry, index) => renderDesignRepositoryRecord(index + 1, entry.name, "", "", entry.date, entry.message, null, "Guestbook")).join("")
+      ? guestbookRows(model, (entry, index) => renderDesignRepositoryRecord(index + 1, entry.name, "", "", entry.date, entry.message, null, "Guestbook"))
       : `<li class="design-repository-record"><p class="design-repository-meta"></p><div><p>No entries yet. Be the first to sign the guestbook!</p></div></li>`;
     return `${renderDesignRepositoryPage(ctx, `<header class="design-repository-section-head"><h1>Guestbook</h1><span>${model.entries.length} records</span>${model.canSign ? `<p class="design-repository-action">${button}</p>` : ""}</header><ol class="design-repository-records">${repositoryEntries}</ol>`)}${guestbookModalScript()}`;
   }
   if (ctx.family === "weblog-facets") {
     const weblogEntries = model.entries.length
-      ? model.entries.map((entry) => `<article class="weblog-facets-entry weblog-facets-guest"><h2>${escapeHtml(entry.name)}</h2><p class="weblog-facets-date">${escapeHtml(entry.date)}</p><p>${escapeHtml(entry.message)}</p></article>`).join("")
+      ? guestbookRows(model, (entry) => `<article class="weblog-facets-entry weblog-facets-guest"><h2>${escapeHtml(entry.name)}</h2><p class="weblog-facets-date">${escapeHtml(entry.date)}</p><p>${escapeHtml(entry.message)}</p></article>`)
       : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
     return `${renderWeblogFacetsPage(ctx, `<section class="weblog-facets-index"><header class="weblog-facets-section-head"><h1>Guestbook</h1><p>${model.entries.length} entries.</p>${model.canSign ? `<p class="weblog-facets-action">${button}</p>` : ""}</header><section class="weblog-facets-feed" aria-label="Guestbook entries">${weblogEntries}</section></section>`)}${guestbookModalScript()}`;
   }
   if (ctx.family === "games-cabinet") {
     const cabinetEntries = model.entries.length
-      ? model.entries.map((entry) => `<article class="games-cabinet-item games-cabinet-guest"><div><h3>${escapeHtml(entry.name)}</h3><div class="games-cabinet-detail">${escapeHtml(entry.message)}</div><ul><li>${escapeHtml(entry.date)}</li></ul></div></article>`).join("")
+      ? guestbookRows(model, (entry) => `<article class="games-cabinet-item games-cabinet-guest"><div><h3>${escapeHtml(entry.name)}</h3><div class="games-cabinet-detail">${escapeHtml(entry.message)}</div><ul><li>${escapeHtml(entry.date)}</li></ul></div></article>`)
       : `<p class="games-cabinet-note">No entries yet. Be the first to sign the guestbook!</p>`;
     return `${renderGamesCabinetPage(ctx, `<section class="games-cabinet-page-head"><h1>${renderGamesCabinetWavyText("Guestbook")}</h1><p>${model.entries.length} entries.</p>${button}</section><div class="games-cabinet-list">${cabinetEntries}</div>`)}${guestbookModalScript()}`;
   }
   if (ctx.family === "artist-menu") {
     const artistEntries = model.entries.length
-      ? model.entries.map((entry) => `<article class="artist-menu-entry"><p>${escapeHtml(entry.message)}</p><small>${escapeHtml(entry.name)}, ${escapeHtml(entry.date)}</small></article>`).join("")
+      ? guestbookRows(model, (entry) => `<article class="artist-menu-entry"><p>${escapeHtml(entry.message)}</p><small>${escapeHtml(entry.name)}, ${escapeHtml(entry.date)}</small></article>`)
       : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
     return `${renderArtistMenuPage(ctx, `<section class="artist-menu-works artist-menu-index"><h1>Guestbook</h1><div class="artist-menu-action">${button}</div><div class="artist-menu-entries">${artistEntries}</div></section>`)}${guestbookModalScript()}`;
   }
   if (ctx.family === "portal-gallery") {
     const portalEntries = model.entries.length
-      ? model.entries.map((entry, index) => renderPortalTile("", entry.name, entry.date, "", entry.message, index)).join("")
+      ? guestbookRows(model, (entry, index) => renderPortalTile("", entry.name, entry.date, "", entry.message, index))
       : `<p class="portal-empty">No entries yet. Be the first to sign the guestbook!</p>`;
     return `${renderPortalPage(ctx, `<header class="portal-section-head"><h1>Guestbook</h1><p>${model.entries.length} entries.</p>${button}</header><section class="portal-gallery-wall">${portalEntries}</section>`)}${guestbookModalScript()}`;
   }
@@ -3550,25 +3565,25 @@ function renderGuestbook(model: GuestbookModel, ctx: RenderContext): string {
   }
   if (ctx.family === "download-index") {
     const rows = model.entries.length
-      ? model.entries.map((entry, index) => renderDownloadIndexRow(index + 1, entry.name, "", "", entry.date, escapeHtml(entry.message))).join("")
+      ? guestbookRows(model, (entry, index) => renderDownloadIndexRow(index + 1, entry.name, "", "", entry.date, escapeHtml(entry.message)))
       : `<p class="download-index-empty">No entries yet. Be the first to sign the guestbook!</p>`;
     return `${renderDownloadIndexPage(ctx, "Guestbook", button, `<section class="download-index-table" aria-label="Guestbook records">${rows}</section>`, `${model.entries.length} records`)}${guestbookModalScript()}`;
   }
   if (ctx.family === "book-microsite") {
     const notes = model.entries.length
-      ? `<ol class="book-microsite-contents book-microsite-notes">${model.entries.map((entry, index) => `<li><span>${index + 1}:</span> ${escapeHtml(entry.message)} <em>${escapeHtml(entry.name)}, ${escapeHtml(entry.date)}</em></li>`).join("")}</ol>`
+      ? `<ol class="book-microsite-contents book-microsite-notes">${guestbookRows(model, (entry, index) => `<li><span>${index + 1}:</span> ${escapeHtml(entry.message)} <em>${escapeHtml(entry.name)}, ${escapeHtml(entry.date)}</em></li>`)}</ol>`
       : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
     return `${renderBookMicrositePage(ctx, `<article class="book-microsite-entry"><header><h1>Guestbook</h1><p>${model.entries.length} ${model.entries.length === 1 ? "entry" : "entries"}.</p>${button}</header>${notes}</article>`, "/contact")}${guestbookModalScript()}`;
   }
   if (ctx.family === "visual-culture") {
     const notes = model.entries.length
-      ? model.entries.map((entry) => `<p class="visual-culture-work"><span style="font-weight:bolder">${escapeHtml(entry.name)}</span> (${escapeHtml(entry.date)})<br>${escapeHtml(entry.message)}</p>`).join("")
+      ? guestbookRows(model, (entry) => `<p class="visual-culture-work"><span style="font-weight:bolder">${escapeHtml(entry.name)}</span> (${escapeHtml(entry.date)})<br>${escapeHtml(entry.message)}</p>`)
       : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
     return `${renderVisualCulturePage(ctx, "Guestbook", `<div class="visual-culture-intro"><p>${model.entries.length} ${model.entries.length === 1 ? "entry" : "entries"}.</p>${button}</div><div class="visual-culture-contact">${notes}</div>`, "visual-culture-guestbook")}${guestbookModalScript()}`;
   }
   if (ctx.family === "room-wall") {
     const notes = model.entries.length
-      ? model.entries.map((entry) => `<p class="room-wall-work">${escapeHtml(entry.message)}<br><span>${escapeHtml(entry.name)}, ${escapeHtml(entry.date)}</span></p>`).join("")
+      ? guestbookRows(model, (entry) => `<p class="room-wall-work">${escapeHtml(entry.message)}<br><span>${escapeHtml(entry.name)}, ${escapeHtml(entry.date)}</span></p>`)
       : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
     return `${renderRoomWallPage(ctx, `<h1>guestbook</h1><p>${button}</p><section class="room-wall-works">${notes}</section>`)}${guestbookModalScript()}`;
   }
@@ -3578,19 +3593,19 @@ function renderGuestbook(model: GuestbookModel, ctx: RenderContext): string {
       : [{ href: "/guestbook", title: "No entries yet. Be the first to sign the guestbook!", date: "", label: "Guestbook" }];
     return `${renderVisualIndexPage(
       ctx,
-      `<section class="visual-index-intro"><p>${model.entries.length} ${model.entries.length === 1 ? "entry" : "entries"}.</p>${button}</section>${renderVisualIndexGroupedSection("", records)}`,
+      `<section class="visual-index-intro"><p>${model.entries.length} ${model.entries.length === 1 ? "entry" : "entries"}.</p>${button}</section><ol class="visual-index-pending">${guestbookTemplate(entry => renderVisualIndexRow({href: "/guestbook", title: entry.name, label: entry.message, date: "__NUMERIC__"}))}</ol>${renderVisualIndexGroupedSection("", records)}`,
     )}${guestbookModalScript()}`;
   }
   if (ctx.family === "html-bulletin") {
     const bulletinEntries = model.entries.length
-      ? model.entries.map((entry) => `<p><strong>${escapeHtml(entry.name)}</strong><br>${escapeHtml(entry.message)}<br><small>${escapeHtml(entry.date)}</small></p>`).join("")
+      ? guestbookRows(model, (entry) => `<p><strong>${escapeHtml(entry.name)}</strong><br>${escapeHtml(entry.message)}<br><small>${escapeHtml(entry.date)}</small></p>`)
       : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
     return `${renderHtmlBulletinPage(ctx, "guestbook", `<p>${button}</p>${bulletinEntries}`)}${guestbookModalScript()}`;
   }
   if (ctx.family === "no-css") {
     // No stylesheet here, so the shared modal (hidden by a CSS class) cannot be used: the form sits in a <details>.
     const plainEntries = model.entries.length
-      ? `<ul>${model.entries.map((entry) => `<li><p>${escapeHtml(entry.message)}</p><p><b>${escapeHtml(entry.name)}</b> <small>${escapeHtml(entry.date)}</small></p></li>`).join("")}</ul>`
+      ? `<ul>${guestbookRows(model, (entry) => `<li><p>${escapeHtml(entry.message)}</p><p><b>${escapeHtml(entry.name)}</b> <small>${escapeHtml(entry.date)}</small></p></li>`)}</ul>`
       : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
     const form = model.canSign
       ? `<details><summary>Sign the guestbook</summary><form id="guestbookForm" method="post" action="/api/guestbook"><p>Entries appear after review and approval.</p><p><label for="name">Name</label><br><input id="name" name="name" type="text" required maxlength="50"></p><p><label for="message">Message</label><br><textarea id="message" name="message" required maxlength="500" rows="4" cols="40"></textarea></p><p><button type="submit">Submit</button></p></form></details><script src="/guestbook.js" defer></script>`
@@ -3599,13 +3614,13 @@ function renderGuestbook(model: GuestbookModel, ctx: RenderContext): string {
   }
   if (ctx.family === "internet-diagram") {
     const diagramEntries = model.entries.length
-      ? model.entries.map((entry) => `<div class="internet-diagram-index-row"><span>${escapeHtml(entry.message)}</span><em>${escapeHtml(entry.name)} / ${escapeHtml(entry.date)}</em></div>`).join("")
+      ? guestbookRows(model, (entry) => `<div class="internet-diagram-index-row"><span>${escapeHtml(entry.message)}</span><em>${escapeHtml(entry.name)} / ${escapeHtml(entry.date)}</em></div>`)
       : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
     return `${renderInternetDiagramWindow(ctx, "Guestbook", `${button ? `<p class="internet-diagram-action">${button}</p>` : ""}${diagramEntries}`)}${guestbookModalScript()}`;
   }
   if (ctx.family === "data-portfolio") {
     const portfolioEntries = model.entries.length
-      ? model.entries.map((entry) => `<article class="data-portfolio-project"><p class="data-portfolio-source">${escapeHtml(entry.name)}</p><p class="data-portfolio-date">${escapeHtml(entry.date)}</p><p class="data-portfolio-note">${escapeHtml(entry.message)}</p></article>`).join("")
+      ? guestbookRows(model, (entry) => `<article class="data-portfolio-project"><p class="data-portfolio-source">${escapeHtml(entry.name)}</p><p class="data-portfolio-date">${escapeHtml(entry.date)}</p><p class="data-portfolio-note">${escapeHtml(entry.message)}</p></article>`)
       : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
     return `${renderDataPortfolioPage(
       ctx,
@@ -3615,65 +3630,63 @@ function renderGuestbook(model: GuestbookModel, ctx: RenderContext): string {
   }
   if (ctx.family === "consumption-digest") {
     const guestbookEntries = model.entries.length
-      ? model.entries.map((entry) => `<p><strong>${escapeHtml(entry.name)}</strong> - ${escapeHtml(entry.message)} <small>${escapeHtml(entry.date)}</small></p>`).join("")
+      ? guestbookRows(model, (entry) => `<p><strong>${escapeHtml(entry.name)}</strong> - ${escapeHtml(entry.message)} <small>${escapeHtml(entry.date)}</small></p>`)
       : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
     return `${renderConsumptionDigestPage(ctx, renderConsumptionDigestDay("guestbook", [{ label: "notes", html: `<div class="consumption-digest-action">${button}</div>${guestbookEntries}` }]))}${guestbookModalScript()}`;
   }
   if (ctx.family === "vernacular-essay") {
     const guestbookEntries = model.entries.length
-      ? model.entries.map((entry, index) => `<p><a name="entry-${index + 1}"></a><b>${escapeHtml(entry.name)}</b><br><font size="2">${escapeHtml(entry.date)}</font><br>${escapeHtml(entry.message)}</p>`).join("")
+      ? guestbookRows(model, (entry, index) => `<p><a name="entry-${index + 1}"></a><b>${escapeHtml(entry.name)}</b><br><font size="2">${escapeHtml(entry.date)}</font><br>${escapeHtml(entry.message)}</p>`)
       : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
     return `${renderVernacularPage(ctx, "Guestbook", `<p>${button}</p><hr>${guestbookEntries}`)}${guestbookModalScript()}`;
   }
   if (ctx.family === "cheap-manifesto") {
     const cheapEntries = model.entries.length
-      ? model.entries.map((entry) => `<article class="cheap-manifesto-entry"><p>${escapeHtml(entry.message)}</p><p><strong>${escapeHtml(entry.name)}</strong> <small>${escapeHtml(entry.date)}</small></p></article>`).join("")
+      ? guestbookRows(model, (entry) => `<article class="cheap-manifesto-entry"><p>${escapeHtml(entry.message)}</p><p><strong>${escapeHtml(entry.name)}</strong> <small>${escapeHtml(entry.date)}</small></p></article>`)
       : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
     return `${renderCheapManifestoPage(ctx, "Guestbook", `${button ? `<p class="cheap-manifesto-action">${button}</p>` : ""}${cheapEntries}`)}${guestbookModalScript()}`;
   }
   if (ctx.family === "poetic-article") {
     const poeticEntries = model.entries.length
-      ? model.entries.map((entry) => `<article class="poetic-entry"><h2>${escapeHtml(entry.name)}</h2><p class="poetic-meta">${escapeHtml(entry.date)}</p><p>${escapeHtml(entry.message)}</p></article>`).join("")
+      ? guestbookRows(model, (entry) => `<article class="poetic-entry"><h2>${escapeHtml(entry.name)}</h2><p class="poetic-meta">${escapeHtml(entry.date)}</p><p>${escapeHtml(entry.message)}</p></article>`)
       : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
     return `${renderPoeticArticlePage(ctx, "Guestbook", `${button ? `<p class="poetic-action">${button}</p>` : ""}<section class="poetic-section">${poeticEntries}</section>`)}${guestbookModalScript()}`;
   }
   if (ctx.family === "feral-essay") {
     const feralEntries = model.entries.length
-      ? model.entries.map((entry) => `<article class="feral-entry"><h2>${escapeHtml(entry.name)}</h2><p class="feral-meta">${escapeHtml(entry.date)}</p><p>${escapeHtml(entry.message)}</p></article>`).join("")
+      ? guestbookRows(model, (entry) => `<article class="feral-entry"><h2>${escapeHtml(entry.name)}</h2><p class="feral-meta">${escapeHtml(entry.date)}</p><p>${escapeHtml(entry.message)}</p></article>`)
       : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
     return `${renderFeralPage(ctx, "Guestbook", `<p class="feral-guestbook-action">${button}</p><section class="feral-section">${feralEntries}</section>`, "Community")}${guestbookModalScript()}`;
   }
   if (ctx.family === "recurse-joy") {
-    return `${renderRecurseJoyPage(ctx, `<header class="recurse-joy-page-head"><h2>Guestbook</h2><p>${model.entries.length} entries.</p>${button ? `<p class="recurse-joy-sign">${button}</p>` : ""}</header><div class="recurse-joy-stream">${model.entries.length ? model.entries.map((entry) => `<article class="recurse-joy-entry"><time>${escapeHtml(entry.date)}</time><div><h2>${escapeHtml(entry.name)}</h2><div class="recurse-joy-summary"><p>${escapeHtml(entry.message)}</p></div></div></article>`).join("") : entries}</div>`, "Community")}${guestbookModalScript()}`;
+    return `${renderRecurseJoyPage(ctx, `<header class="recurse-joy-page-head"><h2>Guestbook</h2><p>${model.entries.length} entries.</p>${button ? `<p class="recurse-joy-sign">${button}</p>` : ""}</header><div class="recurse-joy-stream">${model.entries.length ? guestbookRows(model, (entry) => `<article class="recurse-joy-entry"><time>${escapeHtml(entry.date)}</time><div><h2>${escapeHtml(entry.name)}</h2><div class="recurse-joy-summary"><p>${escapeHtml(entry.message)}</p></div></div></article>`) : entries}</div>`, "Community")}${guestbookModalScript()}`;
   }
   if (ctx.family === "forecast-report") {
     const reportEntries = model.entries.length
-      ? model.entries.map((entry, index) => renderForecastReportEntry("", entry.name, entry.date, `<p>${escapeHtml(entry.message)}</p>`, index)).join("")
+      ? guestbookRows(model, (entry, index) => renderForecastReportEntry("", entry.name, entry.date, `<p>${escapeHtml(entry.message)}</p>`, index))
       : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
     return `${renderForecastReportPage(ctx, "Guestbook", `${button ? `<p class="forecast-report-sign">${button}</p>` : ""}<section class="forecast-report-panel">${reportEntries}</section>`, { meta: `${model.entries.length} entries` })}${guestbookModalScript()}`;
   }
   if (ctx.family === "research-sidenotes") {
     const noteEntries = model.entries.length
-      ? `<ul>${model.entries.map((entry) => renderResearchSidenoteListItem("", entry.name, entry.date, "", `<p>${escapeHtml(entry.message)}</p>`)).join("")}</ul>`
+      ? `<ul>${guestbookRows(model, (entry) => renderResearchSidenoteListItem("", entry.name, entry.date, "", `<p>${escapeHtml(entry.message)}</p>`))}</ul>`
       : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
     return `${renderResearchSidenotePage(ctx, "Guestbook", `${button ? `<p class="research-sign">${button}</p>` : ""}<section class="research-section research-guestbook">${noteEntries}</section>`, `<p><strong>${model.entries.length}</strong> entries</p>`)}${guestbookModalScript()}`;
   }
   if (ctx.family === "essay-blogroll") {
     const blogrollEntries = model.entries.length
-      ? model.entries.map((entry) => renderEssayBlogrollEntry("", entry.name, entry.date, `<p>${escapeHtml(entry.message)}</p>`)).join("")
+      ? guestbookRows(model, (entry) => renderEssayBlogrollEntry("", entry.name, entry.date, `<p>${escapeHtml(entry.message)}</p>`))
       : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
     return `${renderEssayBlogrollPage(ctx, `<section class="essay-blogroll-posts"><article class="essay-blogroll-entry essay-blogroll-pagehead"><h2>Guestbook</h2><p class="essay-blogroll-meta">${model.entries.length} entries</p>${button ? `<p class="essay-blogroll-sign">${button}</p>` : ""}</article>${blogrollEntries}</section>`)}${guestbookModalScript()}`;
   }
   if (ctx.family === "forum-frontpage") {
     const forumEntries = model.entries.length
-      ? model.entries.map((entry) => renderForumFrontpagePost("", entry.name, entry.date, `<p>${escapeHtml(entry.message)}</p>`)).join("")
+      ? guestbookRows(model, (entry) => renderForumFrontpagePost("", entry.name, entry.date, `<p>${escapeHtml(entry.message)}</p>`))
       : `<p class="forum-frontpage-meta">No entries yet. Be the first to sign the guestbook!</p>`;
     return `${renderForumFrontpageShell(ctx, `${renderForumFrontpageHead("Guestbook", `<p class="forum-frontpage-meta">${model.entries.length} entries</p>${button ? `<p class="forum-frontpage-sign">${button}</p>` : ""}`)}<section class="forum-frontpage-feed">${forumEntries}</section>`, "Guestbook")}${guestbookModalScript()}`;
   }
   if (ctx.family === "performance-club") {
-    const rows = model.entries
-      .map((entry, index) => renderPerformanceClubRow([`<span class="performance-club-rank">${index + 1}.</span>`, escapeHtml(entry.name), escapeHtml(entry.message), escapeHtml(entry.date)]))
-      .join("");
+    const rows = guestbookRows(model, (entry, index) => renderPerformanceClubRow([`<span class="performance-club-rank">${index + 1}.</span>`, escapeHtml(entry.name), escapeHtml(entry.message), escapeHtml(entry.date)]));
     return `${renderPerformanceClubPage(
       ctx,
       `${renderPerformanceClubBlock("Guestbook", `<p class="performance-club-count">${model.entries.length} entries.</p>${button ? `<p class="performance-club-sign">${button}</p>` : ""}`, "performance-club-manifesto")}
@@ -3681,16 +3694,16 @@ function renderGuestbook(model: GuestbookModel, ctx: RenderContext): string {
     )}${guestbookModalScript()}`;
   }
   if (ctx.family === "now-directory") {
-    return `${renderNowDirectoryPage(ctx, `<article class="now-directory-guestbook"><h2>Guestbook</h2><p>${model.entries.length} entries.</p><p>${button}</p><ul>${model.entries.length ? model.entries.map((entry) => `<li><h3>${escapeHtml(entry.name)}</h3><small>${escapeHtml(entry.date)}</small><p>${escapeHtml(entry.message)}</p></li>`).join("") : `<li><p>No entries yet. Be the first to sign the guestbook!</p></li>`}</ul></article>`)}${guestbookModalScript()}`;
+    return `${renderNowDirectoryPage(ctx, `<article class="now-directory-guestbook"><h2>Guestbook</h2><p>${model.entries.length} entries.</p><p>${button}</p><ul>${model.entries.length ? guestbookRows(model, (entry) => `<li><h3>${escapeHtml(entry.name)}</h3><small>${escapeHtml(entry.date)}</small><p>${escapeHtml(entry.message)}</p></li>`) : `<li><p>No entries yet. Be the first to sign the guestbook!</p></li>`}</ul></article>`)}${guestbookModalScript()}`;
   }
   if (ctx.family === "conversational-minimal") {
-    return `${renderConversationalMinimalPage(ctx, `<section class="conversational-minimal-guestbook"><h2>guestbook</h2><p>${model.entries.length} entries.</p><p>${button}</p><ul class="conversational-minimal-list">${model.entries.length ? model.entries.map((entry) => `<li><strong>${escapeHtml(entry.name)}</strong> <time>${escapeHtml(entry.date)}</time><p>${escapeHtml(entry.message)}</p></li>`).join("") : `<li>No entries yet. Be the first to sign the guestbook!</li>`}</ul></section>`)}${guestbookModalScript()}`;
+    return `${renderConversationalMinimalPage(ctx, `<section class="conversational-minimal-guestbook"><h2>guestbook</h2><p>${model.entries.length} entries.</p><p>${button}</p><ul class="conversational-minimal-list">${model.entries.length ? guestbookRows(model, (entry) => `<li><strong>${escapeHtml(entry.name)}</strong> <time>${escapeHtml(entry.date)}</time><p>${escapeHtml(entry.message)}</p></li>`) : `<li>No entries yet. Be the first to sign the guestbook!</li>`}</ul></section>`)}${guestbookModalScript()}`;
   }
   if (ctx.family === "founder-index") {
-    return `${renderFounderIndexPage(ctx, `<article class="founder-index-article"><h2>Guestbook</h2><p>${model.entries.length} entries.</p><p>${button}</p><ul>${model.entries.length ? model.entries.map((entry) => `<li><strong>${escapeHtml(entry.name)}</strong> <small>${escapeHtml(entry.date)}</small><p>${escapeHtml(entry.message)}</p></li>`).join("") : `<li>No entries yet. Be the first to sign the guestbook!</li>`}</ul></article>`)}${guestbookModalScript()}`;
+    return `${renderFounderIndexPage(ctx, `<article class="founder-index-article"><h2>Guestbook</h2><p>${model.entries.length} entries.</p><p>${button}</p><ul>${model.entries.length ? guestbookRows(model, (entry) => `<li><strong>${escapeHtml(entry.name)}</strong> <small>${escapeHtml(entry.date)}</small><p>${escapeHtml(entry.message)}</p></li>`) : `<li>No entries yet. Be the first to sign the guestbook!</li>`}</ul></article>`)}${guestbookModalScript()}`;
   }
   if (ctx.family === "grant-page") {
-    return `${renderGrantPage(ctx, `<article class="grant-article"><h2>Guestbook</h2><p>${model.entries.length} entries.</p><p>${button}</p><ul>${model.entries.length ? model.entries.map((entry) => `<li><strong>${escapeHtml(entry.name)}</strong> <small>${escapeHtml(entry.date)}</small><p>${escapeHtml(entry.message)}</p></li>`).join("") : `<li>No entries yet. Be the first to sign the guestbook!</li>`}</ul></article>`)}${guestbookModalScript()}`;
+    return `${renderGrantPage(ctx, `<article class="grant-article"><h2>Guestbook</h2><p>${model.entries.length} entries.</p><p>${button}</p><ul>${model.entries.length ? guestbookRows(model, (entry) => `<li><strong>${escapeHtml(entry.name)}</strong> <small>${escapeHtml(entry.date)}</small><p>${escapeHtml(entry.message)}</p></li>`) : `<li>No entries yet. Be the first to sign the guestbook!</li>`}</ul></article>`)}${guestbookModalScript()}`;
   }
   return `<section class="guestbook-header"><h2>Guestbook</h2>${button}</section>${entries}${guestbookModalScript()}`;
 }
@@ -4175,11 +4188,11 @@ function renderArtLibraryCategories(categories: Array<[string, string, boolean]>
   return `<nav class="art-library-categories" aria-label="Catalogue sections">${categories.map(([label, href, active]) => `<a class="${active ? "is-active" : ""}" href="${href}">${escapeHtml(label)}</a>`).join("")}</nav>`;
 }
 
-function renderArtLibraryTable(headers: string[], rows: string[][]): string {
+function renderArtLibraryTable(headers: string[], rows: string[][], template = ""): string {
   const body = rows.length
     ? rows.map((row) => `<tr>${row.map((cell) => `<td><span class="bordered">${cell}</span></td>`).join("")}</tr>`).join("")
     : `<tr><td colspan="${headers.length}"><span class="bordered">No Records Found</span></td></tr>`;
-  return `<div class="art-library-table-wrap"><table class="art-library-table"><thead><tr>${headers.map((header) => `<th><span class="bordered">${escapeHtml(header)}</span></th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
+  return `<div class="art-library-table-wrap"><table class="art-library-table"><thead><tr>${headers.map((header) => `<th><span class="bordered">${escapeHtml(header)}</span></th>`).join("")}</tr></thead><tbody>${template}${body}</tbody></table></div>`;
 }
 
 function renderBuilderNotesPostLine(post: PostSummaryModel): string {
@@ -4327,7 +4340,7 @@ function b1ManualArchives(model: ArchiveModel, ctx: RenderContext): string {
 
 function b1ManualGuestbook(model: GuestbookModel, ctx: RenderContext): string {
   const entries = model.entries.length
-    ? model.entries.map((entry) => `<article class="manual-entry"><table><tbody><tr><th>Name</th><td>${escapeHtml(entry.name)}</td></tr><tr><th>Date</th><td>${escapeHtml(entry.date)}</td></tr></tbody></table><p>${escapeHtml(entry.message)}</p></article>`).join("")
+    ? guestbookRows(model, (entry) => `<article class="manual-entry"><table><tbody><tr><th>Name</th><td>${escapeHtml(entry.name)}</td></tr><tr><th>Date</th><td>${escapeHtml(entry.date)}</td></tr></tbody></table><p>${escapeHtml(entry.message)}</p></article>`)
     : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
   return `<article class="manual-page">${renderManualHeader(ctx, "Guestbook", "", [["Site", "Ryan Prendergast"], ["Entries", String(model.entries.length)]])}${renderManualRule()}<section id="sign" class="manual-form">${b1SignButton(model)}</section><section id="entries"><h2>Entries</h2>${entries}</section></article>${guestbookModalScript()}`;
 }
@@ -4376,7 +4389,10 @@ function b1ScoreboardArchives(model: ArchiveModel, ctx: RenderContext): string {
 
 function b1ScoreboardGuestbook(model: GuestbookModel, ctx: RenderContext): string {
   const rows = model.entries.map((entry) => [escapeHtml(b1ShortDate(entry.date)), escapeHtml(entry.name), escapeHtml(entry.message)]);
-  const table = rows.length ? renderScoreboardTable(["Date", "Name", "Message"], rows, "scoreboard-guestbook") : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
+  const template = guestbookTemplate(() => `<tr><td>__SHORT__</td><td>__NAME__</td><td>__MESSAGE__</td></tr>`);
+  const table = rows.length
+    ? renderScoreboardTable(["Date", "Name", "Message"], rows, "scoreboard-guestbook", template)
+    : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
   return `<section class="scoreboard">${renderScoreboardHeader(ctx, "Guestbook", `${model.entries.length} entries`)}<p class="scoreboard-action">${b1SignButton(model)}</p>${table}</section>${guestbookModalScript()}`;
 }
 
@@ -4424,7 +4440,7 @@ function b1ArchiveIndexArchives(model: ArchiveModel, ctx: RenderContext): string
 
 function b1ArchiveIndexGuestbook(model: GuestbookModel, ctx: RenderContext): string {
   const rows = model.entries.length
-    ? model.entries.map((entry) => `<div class="archive-index-row"><strong>${escapeHtml(entry.name)}</strong><span></span><time>${escapeHtml(entry.date)}</time><small>${escapeHtml(entry.message)}</small></div>`).join("")
+    ? guestbookRows(model, (entry) => `<div class="archive-index-row"><strong>${escapeHtml(entry.name)}</strong><span></span><time>${escapeHtml(entry.date)}</time><small>${escapeHtml(entry.message)}</small></div>`)
     : `<p class="archive-index-empty">No entries yet. Be the first to sign the guestbook!</p>`;
   return `<section class="archive-index">${renderArchiveIndexHeader(ctx, "Guestbook", b1SignButton(model), `${model.entries.length} entries`)}<section class="archive-index-feed"><div class="archive-index-list">${rows}</div></section></section>${guestbookModalScript()}`;
 }
@@ -4467,7 +4483,7 @@ function b1WordmarkArchives(model: ArchiveModel, ctx: RenderContext): string {
 
 function b1WordmarkGuestbook(model: GuestbookModel, ctx: RenderContext): string {
   const entries = model.entries.length
-    ? model.entries.map((entry) => `<article class="wordmark-entry"><small>${escapeHtml(entry.name)} · ${escapeHtml(entry.date)}</small><p>${escapeHtml(entry.message)}</p></article>`).join("")
+    ? guestbookRows(model, (entry) => `<article class="wordmark-entry"><small>${escapeHtml(entry.name)} · ${escapeHtml(entry.date)}</small><p>${escapeHtml(entry.message)}</p></article>`)
     : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
   return `<section class="wordmark-studio">${renderWordmarkNav(ctx)}${b1WordmarkPageHeader(`${model.entries.length} entries`, "Guestbook", b1SignButton(model))}<div class="wordmark-entries">${entries}</div></section>${guestbookModalScript()}`;
 }
@@ -4497,7 +4513,7 @@ function b1BuilderArchives(model: ArchiveModel, ctx: RenderContext): string {
 
 function b1BuilderGuestbook(model: GuestbookModel, ctx: RenderContext): string {
   const entries = model.entries.length
-    ? model.entries.map((entry) => `<article class="builder-note-line"><p>${escapeHtml(entry.message)}</p><small>${escapeHtml(entry.name)} · ${escapeHtml(entry.date)}</small></article>`).join("")
+    ? guestbookRows(model, (entry) => `<article class="builder-note-line"><p>${escapeHtml(entry.message)}</p><small>${escapeHtml(entry.name)} · ${escapeHtml(entry.date)}</small></article>`)
     : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
   return `<section class="builder-notes">${renderBuilderNotesNav(ctx)}<h1>guestbook</h1><p class="builder-notes-action">${b1SignButton(model)}</p><section class="builder-notes-section">${entries}</section></section>${guestbookModalScript()}`;
 }
@@ -4538,7 +4554,7 @@ function b1ResearchToolsArchives(model: ArchiveModel, ctx: RenderContext): strin
 
 function b1ResearchToolsGuestbook(model: GuestbookModel, ctx: RenderContext): string {
   const entries = model.entries.length
-    ? `<ul class="research-tools-list">${model.entries.map((entry) => `<li><span>${escapeHtml(entry.message)}</span> <small>${escapeHtml(entry.name)}, ${escapeHtml(entry.date)}</small></li>`).join("")}</ul>`
+    ? `<ul class="research-tools-list">${guestbookRows(model, (entry) => `<li><span>${escapeHtml(entry.message)}</span> <small>${escapeHtml(entry.name)}, ${escapeHtml(entry.date)}</small></li>`)}</ul>`
     : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
   return `${b1ResearchToolsPage(ctx, "guestbook", `<p class="research-tools-action">${b1SignButton(model)}</p>${entries}`)}${guestbookModalScript()}`;
 }
@@ -4575,7 +4591,13 @@ function b1ArtLibraryArchives(model: ArchiveModel, ctx: RenderContext): string {
 }
 
 function b1ArtLibraryGuestbook(model: GuestbookModel, ctx: RenderContext): string {
-  return `<section class="art-library">${renderArtLibraryHeader(ctx, "Guestbook", b1SignButton(model))}${renderArtLibraryTable(["Message", "Name", "Date"], model.entries.map((entry) => [escapeHtml(entry.message), escapeHtml(entry.name), escapeHtml(b1ShortDate(entry.date))]))}</section>${guestbookModalScript()}`;
+  const rows = model.entries.map(entry => [
+    escapeHtml(entry.message), escapeHtml(entry.name), escapeHtml(b1ShortDate(entry.date)),
+  ]);
+  const template = guestbookTemplate(() => `<tr>${["__MESSAGE__", "__NAME__", "__SHORT__"]
+    .map(field => `<td><span class="bordered">${field}</span></td>`).join("")}</tr>`);
+  const table = renderArtLibraryTable(["Message", "Name", "Date"], rows, template);
+  return `<section class="art-library">${renderArtLibraryHeader(ctx, "Guestbook", b1SignButton(model))}${table}</section>${guestbookModalScript()}`;
 }
 
 function renderStudioIndexHeader(ctx: RenderContext, introHtml: string, activeTab: string): string {
