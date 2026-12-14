@@ -18,19 +18,34 @@ export interface BlogPost {
 
 export const blogPosts: BlogPost[] = [
   {
-    "slug": "new-york-december-2026",
-    "title": "New York, December 2026",
+    "slug": "new-york-santacon",
+    "title": "new york: santacon",
     "date": "12-13-2026",
     "author": "Ryan Prendergast",
     "section": "photos",
     "subtitle": null,
-    "image": "/photos/new-york-december-2026/04.jpg",
+    "image": "/photos/new-york-santacon/04.jpg",
     "original": null,
     "externalUrl": null,
     "unlisted": false,
-    "excerpt": "New York, December 2026.",
+    "excerpt": "Four photos, December 2026.",
     "readTime": "1 min read",
-    "content": "<p>New York, December 2026.</p>\n"
+    "content": "<p>Four photos, December 2026.</p>\n"
+  },
+  {
+    "slug": "new-york-before-the-singularity",
+    "title": "new york: before the singularity",
+    "date": "12-11-2026",
+    "author": "Ryan Prendergast",
+    "section": "photos",
+    "subtitle": null,
+    "image": "/photos/new-york-before-the-singularity/04.jpg",
+    "original": null,
+    "externalUrl": null,
+    "unlisted": false,
+    "excerpt": "Four photos, December 2026.",
+    "readTime": "1 min read",
+    "content": "<p>Four photos, December 2026.</p>\n"
   },
   {
     "slug": "khachkars",

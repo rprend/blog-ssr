@@ -1,0 +1,25 @@
+<style>
+.ny-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:clamp(4px,.9vw,8px);max-width:560px;margin:16px 0 8px}
+.ny-grid button{border:0;padding:0;margin:0;background:#0b0b0b;cursor:zoom-in;display:block;width:100%;min-width:0;box-sizing:border-box;box-shadow:none;overflow:hidden;border-radius:0;aspect-ratio:3/4}
+.ny-grid img{width:100%;height:100%;max-width:none;object-fit:cover;display:block;margin:0;border:0;border-radius:0}
+.ny-grid button:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+.ny-view{border:0;padding:0;margin:0;background:#0b0b0b;color:#ddd;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none}
+.ny-view::backdrop{background:#0b0b0b}
+.ny-view[open]{display:grid;grid-template-rows:1fr auto}
+.ny-view img{width:100%;height:100%;object-fit:contain;min-height:0;display:block;margin:0;border:0;border-radius:0;max-width:none}
+.ny-view .fig{min-height:0;padding:16px 16px 0;box-sizing:border-box}
+.ny-view nav{display:flex;justify-content:center;gap:28px;align-items:baseline;padding:10px 16px 14px}
+.ny-view button{font:inherit;font-size:.85em;background:none;border:0;box-shadow:none;margin:0;cursor:pointer;color:#ddd;text-decoration:underline;border-radius:0;padding:6px 4px}
+</style>
+<div class="ny-grid"><button type="button" data-n="01" aria-label="Photo 1 of 4, enlarge"><img src="/photos/new-york-before-the-singularity/01.jpg" alt="A dark sidewalk at dusk with bare trees, red traffic lights and a person in silhouette" width="675" height="900"></button><button type="button" data-n="02" aria-label="Photo 2 of 4, enlarge"><img src="/photos/new-york-before-the-singularity/02.jpg" alt="A corner shop window at night with a neon cigars sign, beer adverts and a customer inside" width="675" height="900"></button><button type="button" data-n="03" aria-label="Photo 3 of 4, enlarge"><img src="/photos/new-york-before-the-singularity/03.jpg" alt="The glass and steel-frame atrium of a convention centre, seen from below" width="675" height="900"></button><button type="button" data-n="04" aria-label="Photo 4 of 4, enlarge"><img src="/photos/new-york-before-the-singularity/04.jpg" alt="A blurred car on a street at dusk with the Empire State Building lit behind it" width="675" height="900"></button></div>
+<dialog class="ny-view" aria-label="Enlarged photo"><div class="fig"><img alt=""></div><nav><button type="button" data-d="-1">Previous</button><span id="ny-pos"></span><button type="button" data-d="1">Next</button><button type="button" data-d="0">Close</button></nav></dialog>
+<script>
+(function(){
+var cells=[].slice.call(document.querySelectorAll(".ny-grid button")),dlg=document.querySelector(".ny-view"),big=dlg.querySelector("img"),pos=document.getElementById("ny-pos"),N=cells.length,cur=0;
+function show(i){cur=(i+N)%N;var c=cells[cur];big.src="/photos/new-york-before-the-singularity/"+c.dataset.n+"L.jpg";big.alt=c.firstChild.alt;pos.textContent=(cur+1)+" of "+N}
+cells.forEach(function(b,i){b.addEventListener("click",function(){show(i);dlg.showModal()})});
+dlg.addEventListener("click",function(e){var d=e.target.dataset&&e.target.dataset.d;if(d==="0"||e.target===big||e.target.className==="fig")dlg.close();else if(d)show(cur+Number(d))});
+dlg.addEventListener("keydown",function(e){if(e.key==="ArrowRight")show(cur+1);if(e.key==="ArrowLeft")show(cur-1)});
+dlg.addEventListener("close",function(){cells[cur].focus()});
+})();
+</script>

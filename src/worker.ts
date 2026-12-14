@@ -11,7 +11,8 @@ import {
   photosList,
   photoLightTrails,
   photoKhachkars,
-  photoNewYorkDecember,
+  photoNewYorkSingularity,
+  photoNewYorkSantacon,
   contact,
   archives,
 } from "./build-outputs/templates";
@@ -290,7 +291,8 @@ app.get("/photos", async (c) => {
 const photoSetPages: Record<string, (() => string) | undefined> = {
   "light-trails": photoLightTrails,
   "khachkars": photoKhachkars,
-  "new-york-december-2026": photoNewYorkDecember,
+  "new-york-before-the-singularity": photoNewYorkSingularity,
+  "new-york-santacon": photoNewYorkSantacon,
 };
 
 // Individual Photo Post Page
