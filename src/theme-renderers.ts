@@ -3593,7 +3593,7 @@ function renderGuestbook(model: GuestbookModel, ctx: RenderContext): string {
       ? `<ul>${model.entries.map((entry) => `<li><p>${escapeHtml(entry.message)}</p><p><b>${escapeHtml(entry.name)}</b> <small>${escapeHtml(entry.date)}</small></p></li>`).join("")}</ul>`
       : `<p>No entries yet. Be the first to sign the guestbook!</p>`;
     const form = model.canSign
-      ? `<details><summary>Sign the guestbook</summary><form id="guestbookForm"><p><label for="name">Name</label><br><input id="name" name="name" type="text" required maxlength="50"></p><p><label for="message">Message</label><br><textarea id="message" name="message" required maxlength="500" rows="4" cols="40"></textarea></p><p><button type="submit">Submit</button></p></form></details><script>document.getElementById('guestbookForm').addEventListener('submit',async function(e){e.preventDefault();try{var r=await fetch('/api/guestbook',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:document.getElementById('name').value,message:document.getElementById('message').value})});if(r.ok){window.location.reload()}else{alert('Failed to submit entry. Please try again.')}}catch(err){alert('Failed to submit entry. Please try again.')}});</script>`
+      ? `<details><summary>Sign the guestbook</summary><form id="guestbookForm"><p>Entries appear after review and approval.</p><p><label for="name">Name</label><br><input id="name" name="name" type="text" required maxlength="50"></p><p><label for="message">Message</label><br><textarea id="message" name="message" required maxlength="500" rows="4" cols="40"></textarea></p><p><button type="submit">Submit</button></p></form></details><script>${guestbookSubmitScript()}</script>`
       : "";
     return `<section><h2>Guestbook</h2>${form}${plainEntries}</section>`;
   }
@@ -5580,8 +5580,34 @@ function renderInternetDiagramIndexRow(href: string, title: string, detail: stri
   return `<a class="internet-diagram-index-row" href="${href}"><span>${escapeHtml(title)}</span><em>${escapeHtml(detail)}</em></a>`;
 }
 
+function guestbookSubmitScript(): string {
+  return `
+    document.getElementById('guestbookForm').addEventListener('submit', async function(event) {
+      event.preventDefault();
+      const button = this.querySelector('button[type="submit"]');
+      if (button.disabled) return;
+      button.disabled = true;
+      try {
+        const response = await fetch('/api/guestbook', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(Object.fromEntries(new FormData(this)))
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error);
+        this.reset();
+        if (typeof hideGuestbookModal === 'function') hideGuestbookModal();
+        alert('Thank you! Your entry will appear after review and approval.');
+      } catch (error) {
+        alert(error.message || 'Please try again later.');
+      } finally {
+        button.disabled = false;
+      }
+    });`;
+}
+
 function guestbookModalScript(): string {
-  return `<div id="guestbookModal" class="modal hidden"><div class="modal-content"><div class="modal-header"><h2>Sign Guestbook</h2><button onclick="hideGuestbookModal()" class="modal-close">&times;</button></div><form id="guestbookForm"><div class="form-group"><label for="name" class="form-label">Name *</label><input id="name" name="name" type="text" required maxlength="50" class="form-input"></div><div class="form-group"><label for="message" class="form-label">Message *</label><textarea id="message" name="message" required maxlength="500" rows="4" class="form-textarea"></textarea></div><div class="form-actions"><button type="button" onclick="hideGuestbookModal()">Cancel</button><button type="submit">Submit</button></div></form></div></div><script>function showGuestbookModal(){document.getElementById('guestbookModal').classList.remove('hidden')}function hideGuestbookModal(){document.getElementById('guestbookModal').classList.add('hidden')}document.addEventListener('keydown',function(e){if(e.key==='Escape')hideGuestbookModal()});document.getElementById('guestbookForm').addEventListener('submit',async(e)=>{e.preventDefault();const name=document.getElementById('name').value;const message=document.getElementById('message').value;try{const response=await fetch('/api/guestbook',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,message})});if(response.ok){window.location.reload()}else{alert('Failed to submit entry. Please try again.')}}catch(error){alert('Failed to submit entry. Please try again.')}});</script>`;
+  return `<div id="guestbookModal" class="modal hidden"><div class="modal-content"><div class="modal-header"><h2>Sign Guestbook</h2><button onclick="hideGuestbookModal()" class="modal-close">&times;</button></div><form id="guestbookForm"><p>Entries appear after review and approval.</p><div class="form-group"><label for="name" class="form-label">Name *</label><input id="name" name="name" type="text" required maxlength="50" class="form-input"></div><div class="form-group"><label for="message" class="form-label">Message *</label><textarea id="message" name="message" required maxlength="500" rows="4" class="form-textarea"></textarea></div><div class="form-actions"><button type="button" onclick="hideGuestbookModal()">Cancel</button><button type="submit">Submit</button></div></form></div></div><script>function showGuestbookModal(){document.getElementById('guestbookModal').classList.remove('hidden')}function hideGuestbookModal(){document.getElementById('guestbookModal').classList.add('hidden')}document.addEventListener('keydown',function(e){if(e.key==='Escape')hideGuestbookModal()});${guestbookSubmitScript()}</script>`;
 }
 
 function renderTasteDirectoryPage(ctx: RenderContext, contentHtml: string, activeTab: "Rising" | "Browse"): string {

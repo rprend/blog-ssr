@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import guestbookReview, { looksLikeSpam, type GuestbookBindings } from "./guestbook-review";
 import { getBlogPosts, getBlogPost } from "./build-outputs/blog";
 import { getLinkEntries } from "./build-outputs/links";
 import {
@@ -30,8 +31,7 @@ import {
   type PostSummaryModel,
 } from "./theme-renderers";
 
-interface Bindings {
-  GUESTBOOK_DB: any; // D1Database
+interface Bindings extends GuestbookBindings {
   ASSETS: any; // Fetcher
 }
 
@@ -581,16 +581,13 @@ app.get("/colophon", (c) => {
   );
 });
 
-// Guestbook spam guard: real visitors leave a short note; spam carries a link.
-function looksLikeSpam(name: string, message: string): boolean {
-  return /https?:\/\/|www\.|<\s*a\b|\.(com|org|net|ru|xyz|top|info)\b/i.test(`${name} ${message}`);
-}
+app.route("/", guestbookReview);
 
 // Guestbook API endpoints
 app.get("/api/guestbook", async (c) => {
   try {
     const { results } = await c.env.GUESTBOOK_DB.prepare(
-      "SELECT * FROM guestbook_entries ORDER BY created_at DESC LIMIT 100"
+      "SELECT id, name, message, created_at FROM guestbook_entries ORDER BY created_at DESC LIMIT 100"
     ).all();
 
     return c.json((results || []).filter((entry: any) => !looksLikeSpam(entry.name || "", entry.message || "")));
@@ -600,37 +597,11 @@ app.get("/api/guestbook", async (c) => {
   }
 });
 
-app.post("/api/guestbook", async (c) => {
-  try {
-    const body = await c.req.json();
-    const { name, message } = body;
-
-    if (!name || !message) {
-      return c.json({ error: "Name and message are required" }, 400);
-    }
-
-    if (looksLikeSpam(String(name), String(message))) {
-      return c.json({ error: "Links are not allowed in guestbook entries" }, 400);
-    }
-
-    const result = await c.env.GUESTBOOK_DB.prepare(
-      "INSERT INTO guestbook_entries (name, message) VALUES (?, ?)"
-    )
-      .bind(name, message)
-      .run();
-
-    return c.json({ success: true, id: result.meta.last_row_id });
-  } catch (error) {
-    console.error("Error creating guestbook entry:", error);
-    return c.json({ error: "Failed to create entry" }, 500);
-  }
-});
-
 // Guestbook Page
 app.get("/guestbook", async (c) => {
   try {
     const { results } = (await c.env.GUESTBOOK_DB.prepare(
-      "SELECT * FROM guestbook_entries ORDER BY created_at DESC LIMIT 100"
+      "SELECT id, name, message, created_at FROM guestbook_entries ORDER BY created_at DESC LIMIT 100"
     ).all()) as {
       results: Array<{ name: string; message: string; created_at: string }>;
     };
