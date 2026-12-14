@@ -18,6 +18,21 @@ export interface BlogPost {
 
 export const blogPosts: BlogPost[] = [
   {
+    "slug": "new-york-december-2026",
+    "title": "New York, December 2026",
+    "date": "12-13-2026",
+    "author": "Ryan Prendergast",
+    "section": "photos",
+    "subtitle": null,
+    "image": "/photos/new-york-december-2026/04.jpg",
+    "original": null,
+    "externalUrl": null,
+    "unlisted": false,
+    "excerpt": "New York, December 2026.",
+    "readTime": "1 min read",
+    "content": "<p>New York, December 2026.</p>\n"
+  },
+  {
     "slug": "khachkars",
     "title": "Khachkars",
     "date": "08-20-2026",
